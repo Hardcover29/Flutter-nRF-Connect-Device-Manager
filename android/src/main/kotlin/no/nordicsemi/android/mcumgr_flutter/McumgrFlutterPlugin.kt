@@ -140,7 +140,14 @@ class McumgrFlutterPlugin : FlutterPlugin, MethodCallHandler {
 					imageList(call, result)
 				}
 			}
-		} catch (e: FlutterError) {
+		} catch (e: no.nordicsemi.android.mcumgr_flutter.utils.FlutterError) {
+			// Fully-qualify so the unqualified `FlutterError` doesn't
+			// resolve to the Pigeon-generated class in the same package
+			// (Messages.g.kt). Without the FQN, UpdateManagerExists and
+			// the other plugin-specific FlutterError subclasses escape
+			// this catch and Flutter logs them as
+			// "Uncaught exception in binary message listener" instead
+			// of being converted to result.error().
 			result.error(e.code, e.message, null)
 		}
 	}
