@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:mcumgr_flutter/proto/flutter_mcu.pb.dart';
 import 'package:mcumgr_flutter/src/mcumgr_update_logger.dart';
 import 'package:rxdart/rxdart.dart';
@@ -51,12 +53,29 @@ class DeviceUpdateManager extends FirmwareUpdateManager {
       await methodChannel.invokeMethod(
           UpdateManagerMethod.initializeUpdateManager.rawValue, deviceId);
     } catch (error, stack) {
-      FlutterError.reportError(FlutterErrorDetails(
-        exception: error,
-        stack: stack,
-        library: 'mcumgr_flutter',
-        context: ErrorDescription('getInstance: initialize Update Manager'),
-      ));
+      // UpdateManagerExists is a soft, recoverable condition: the
+      // native side already has a manager for this peripheral
+      // (typically because a previous operation hasn't been torn down
+      // yet) and the new wrapper will share that native session. We
+      // intentionally don't escalate it to FlutterError.reportError —
+      // that surfaces a "FATAL" red error trace that masks real
+      // failures. Other PlatformExceptions are unexpected and stay
+      // loud.
+      if (error is PlatformException && error.code == 'UpdateManagerExists') {
+        developer.log(
+          'getInstance called with an existing manager for $deviceId; '
+          'reusing the native session. ($error)',
+          name: 'mcumgr_flutter',
+          level: 900, // WARNING
+        );
+      } else {
+        FlutterError.reportError(FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'mcumgr_flutter',
+          context: ErrorDescription('getInstance: initialize Update Manager'),
+        ));
+      }
     }
 
     final um = DeviceUpdateManager._deviceIdentifier(deviceId);
